@@ -718,6 +718,42 @@
       "items": {
         "$ref": "#/$defs/limitationEntry"
       }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acceptanceDecisionId",
+        "attachedReceiptIds",
+        "invalidatedReceiptIds",
+        "acceptedArtifactIds"
+      ],
+      "properties": {
+        "acceptanceDecisionId": {
+          "type": "string"
+        },
+        "attachedReceiptIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "invalidatedReceiptIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "acceptedArtifactIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
     }
   },
   "$defs": {
