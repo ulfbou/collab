@@ -61,3 +61,15 @@ applicability evaluation.
 - A new capture does not by itself advance durable workflow state.
 - `repository-state.json` remains a compatibility representation until a later
   accepted migration explicitly adapts or replaces it.
+
+## Accepted publication state
+
+After Issue #72 publication, `publication` binds the accepted decision, attached and invalidated receipt identities, and accepted artifact identities. Every other CurrentState field remains subject to the existing contract and is preserved field by field unless the accepted decision lawfully changes it. `acceptedHistory` records the real satisfied normalized obligations and resulting state identity.
+
+## Accepted-publication reference portability
+
+The stable accepted-state reference `CURRENT` is not a semantic publication identity. It contains only the deterministic portable `unitKey`, a 64-character lowercase hexadecimal digest. Resolution follows `CURRENT` to one immutable unit directory, validates that unit's manifest, preserves the full canonical `sha256:publication:v1:<digest>` identity in the manifest, and proves that the manifest identity maps back to the selected directory key. Unsafe references and any key-to-identity mismatch are corruption, not an incomplete or authoritative publication.
+
+## Exact `CURRENT` bytes and accepted evidence ledger
+
+`CURRENT` is canonical only when its byte content is exactly a 64-character lowercase hexadecimal unit key with either no terminator or one LF terminator. Whitespace normalization is prohibited. Receipt and artifact ledgers are derived from the unchanged accepted decision and are bound to immutable constituent bytes in the selected publication manifest. Caller-supplied additions and receipt invalidations without explicit Issue #71 authority reject.

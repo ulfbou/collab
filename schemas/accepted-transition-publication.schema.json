@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://collab.local/schemas/accepted-transition-publication.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "unitId",
+    "unitKey",
+    "acceptanceDecisionId",
+    "priorStateIdentity",
+    "resultingStateIdentity",
+    "constituents"
+  ],
+  "properties": {
+    "schema": {
+      "const": "collab/accepted-transition-publication/v1"
+    },
+    "unitId": {
+      "type": "string",
+      "pattern": "^sha256:publication:v1:[0-9a-f]{64}$"
+    },
+    "acceptanceDecisionId": {
+      "type": "string"
+    },
+    "priorStateIdentity": {
+      "type": "string"
+    },
+    "resultingStateIdentity": {
+      "type": "string"
+    },
+    "constituents": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "size",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*\\.\\.).+$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "schemaFile": {
+            "type": "string"
+          },
+          "identityField": {
+            "type": "string"
+          },
+          "identity": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unitKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    }
+  }
+}
