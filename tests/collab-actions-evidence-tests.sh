@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as temporary:
         assert len(data) == identity['size']
         assert hashlib.sha256(data).hexdigest() == identity['sha256']
     carrier=(directory/'evidence.dx.txt').read_text(encoding='utf-8')
-    assert carrier.startswith('%%DX v1.3.1\n')
+    assert carrier.startswith('%%DX v2.0.0\n')
     assert carrier.endswith('%%END\n')
     assert '\r' not in carrier
     assert carrier.count('%%FILE ') == 4

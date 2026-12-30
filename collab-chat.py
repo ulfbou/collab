@@ -2,6 +2,8 @@
 from __future__ import annotations
 import argparse, datetime as dt, hashlib, json, os, re, subprocess, sys, tempfile
 from pathlib import Path, PurePosixPath
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dx
 
 DECISIONS={"START_EXISTING_ISSUE","REFINE_EXISTING_ISSUE","CREATE_WORK_ITEM","REPAIR_PLANNING_STRUCTURE","USER_DECISION_REQUIRED"}
 PLACEHOLDER=re.compile(r'(?i)\b(?:TODO|TBD|PLACEHOLDER|FIXME)\b')
@@ -56,46 +58,19 @@ def safe_rel(s):
     return str(p)
 
 def dx_pack(files:dict[str,bytes],readonly=True):
-    out=[b'%%DX v1.3.1\n']
-    for name in sorted(files):
-        safe_rel(name)
-        data=files[name]
-        if b'\x00' in data: raise Error(f"DX file is binary: {name}")
-        try: text=data.decode('utf-8')
-        except UnicodeDecodeError: raise Error(f"DX file is not UTF-8: {name}")
-        if '\r' in text: raise Error(f"DX file contains CR: {name}")
-        attrs=' readonly="true"' if readonly else ''
-        out.append(f'%%FILE path="{name}"{attrs}\n'.encode())
-        for line in text.splitlines(keepends=True): out.append(b'    '+line.encode())
-        if text and not text.endswith('\n'): out.append(b'\n')
-        out.append(b'%%ENDBLOCK\n')
-    out.append(b'%%END\n')
-    return b''.join(out)
+    try:
+        return dx.pack_bytes(files, readonly)
+    except dx.DxError as exc:
+        raise Error(str(exc)) from exc
 
 def dx_parse(path:Path):
-    raw=path.read_bytes()
-    try: text=raw.decode('utf-8')
-    except UnicodeDecodeError: raise Error('DX package is not UTF-8')
-    if '\r' in text: raise Error('DX package must use LF line endings')
-    lines=text.splitlines(); files={}; readonly={}; i=0
-    attr_re=re.compile(r'(\w+)="([^"]*)"')
-    while i<len(lines):
-        line=lines[i]
-        if line.startswith('%%END') and line!='%%ENDBLOCK': break
-        if line.startswith('%%FILE'):
-            attrs=dict(attr_re.findall(line)); name=attrs.get('path')
-            if not name: raise Error('DX FILE lacks path')
-            safe_rel(name)
-            if name in files: raise Error(f'duplicate DX path: {name}')
-            i+=1; content=[]
-            while i<len(lines) and lines[i] != '%%ENDBLOCK':
-                if not lines[i].startswith('    '): raise Error(f'non-indented DX payload line in {name}')
-                content.append(lines[i][4:]); i+=1
-            if i>=len(lines): raise Error(f'unclosed DX block: {name}')
-            files[name]=('\n'.join(content)+'\n').encode(); readonly[name]=attrs.get('readonly')=='true'
-        i+=1
-    if not files: raise Error('DX package contains no files')
-    return files,readonly
+    try:
+        _version, files, readonly, _notes = dx.parse_bytes(path.read_bytes())
+    except (dx.DxError, OSError) as exc:
+        raise Error(str(exc)) from exc
+    if not files:
+        raise Error('DX package contains no files')
+    return files, readonly
 
 def repo_root(): return Path(run('git','rev-parse','--show-toplevel').strip())
 def origin_repo(root):
@@ -176,7 +151,7 @@ def repo_evidence(root,tracked,max_bytes,excludes,includes=None):
         files["repository/" + rel] = normalized if not normalized or normalized.endswith(b"\n") else normalized + b"\n"
     return dx_pack(files,True)
 
-LEAD='''# Lead Developer Instructions\n\nRead every file in this package before deciding. Assess planning readiness and select or prepare exactly one bounded work item. Prefer accepted roadmap, milestone, issue, PR, and source evidence. Do not implement. Do not return a menu. Do not ask what the user wants unless a genuine product choice cannot be derived. Return one complete Lead decision and one writable DX v1.3.1 package named `lead-selection.dx.txt`.\n'''
+LEAD='''# Lead Developer Instructions\n\nRead every file in this package before deciding. Assess planning readiness and select or prepare exactly one bounded work item. Prefer accepted roadmap, milestone, issue, PR, and source evidence. Do not implement. Do not return a menu. Do not ask what the user wants unless a genuine product choice cannot be derived. Return one complete Lead decision and one writable DX v2.0.0 package named `lead-selection.dx.txt`.\n'''
 WORKFLOW='''# Conversation Workflow\n\nThe user is the sole local operator and courier. The Lead must return exactly one decision: `START_EXISTING_ISSUE`, `REFINE_EXISTING_ISSUE`, `CREATE_WORK_ITEM`, `REPAIR_PLANNING_STRUCTURE`, or `USER_DECISION_REQUIRED`. For implementation-ready work, the return package contains `selection.json`, `decision.md`, `delivery-brief.md`, `senior-kickstart.md`, and `required-evidence.json`. For planning decisions it contains `selection.json`, `decision.md`, and a complete `planning-change.md`. The first response must begin with `LEAD DECISION`. End with exact user actions and stop.\n'''
 KICK='''# Lead Developer Chat Bootstrap\n\nTreat this one DX document as a virtual read-only workspace. Parse every contained file. Repository facts are in `repository-state.json`; complete source evidence is in `repository-evidence.dx.txt`; GitHub evidence is in `github-evidence.json`. Start immediately. Do not ask the user to re-upload embedded evidence. Produce exactly one normalized decision under the output contract.\n'''
 SENIOR='''# Senior Developer Instructions\n\nTreat the accepted Lead delivery brief as the fixed PR boundary. Produce complete files with no placeholders and exact runnable commands. Use existing collab tools instead of recreating coordinator phases. Take the shortest safe path through one `collab-delivery-run.sh` cycle. Return exact files for Lead assessment and stop before PR creation.\n'''

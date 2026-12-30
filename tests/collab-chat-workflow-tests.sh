@@ -32,9 +32,9 @@ printf 'PASS: start dry-run performs no writes\n'
 
 "$HERE/collab-chat-start.sh" --repo example/chat-workflow --no-github >/dev/null
 test -s .dx/collab/lead-chat-start.dx.txt
-grep -q '^%%DX v1.3.1$' .dx/collab/lead-chat-start.dx.txt
-grep -q '^%%FILE path="repository-state.json" readonly="true"$' .dx/collab/lead-chat-start.dx.txt
-grep -q '^%%FILE path="repository-evidence.dx.txt" readonly="true"$' .dx/collab/lead-chat-start.dx.txt
+grep -q '^%%DX v2.0.0$' .dx/collab/lead-chat-start.dx.txt
+grep -q '^%%FILE path="repository-state.json" readonly="true"' .dx/collab/lead-chat-start.dx.txt
+grep -q '^%%FILE path="repository-evidence.dx.txt" readonly="true"' .dx/collab/lead-chat-start.dx.txt
 printf 'PASS: one-file Lead startup package generated\n'
 
 head=$(git rev-parse HEAD)
@@ -100,7 +100,7 @@ printf 'PASS: selection dry-run validates without acceptance writes\n'
 "$HERE/collab-chat-accept.sh" lead-selection.dx.txt >/dev/null
 test -s .dx/collab/accepted-selection.dx.txt
 test -s .dx/collab/senior-chat-start.dx.txt
-grep -q '^%%FILE path="delivery-brief.md" readonly="true"$' .dx/collab/senior-chat-start.dx.txt
+grep -q '^%%FILE path="delivery-brief.md" readonly="true"' .dx/collab/senior-chat-start.dx.txt
 printf 'PASS: valid Lead selection generates one-file Senior package\n'
 
 sed -i 's#feat/conversation-bootstrap#feat/issue-7-bootstrap#' selection.json

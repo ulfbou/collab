@@ -17,7 +17,7 @@ def test_exact_json_counts_and_only_isolation(tmp_path):
  p=run('pack',r,'--dry-run','--json'); d=json.loads(p.stdout); assert d['candidate_count']==sum(d['filter_counts'].values())
  p=run('pack',r,'--only','a~','-o','-','-q'); assert p.returncode==0,p.stderr
 def test_output_protection_and_compound_extension(tmp_path):
- r=tmp_path/'r';r.mkdir();(r/'x.TAR.GZ').write_text('x');out=r/'out.dx'
+ r=tmp_path/'r';r.mkdir();(r/'x.TAR.GZ').write_text('x');out=r/'out.dx.txt'
  p=run('pack',r,'--include-extension','tar.gz','-o',out);assert p.returncode==0,p.stderr
  q=run('inspect',out,'--list');assert q.stdout.splitlines()==[b'x.TAR.GZ']
 def test_unsafe_git_gate(tmp_path):

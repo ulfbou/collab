@@ -28,6 +28,8 @@ from collections import Counter, defaultdict
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, Sequence
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dx
 
 PROGRAM_VERSION = "1.0.0"
 OUTPUT_SCHEMA_VERSION = "1.0"
@@ -852,67 +854,34 @@ def safe_dx_path(raw: str) -> str:
     return path.as_posix()
 
 
-def dx_quote_payload_line(line: str) -> str:
-    return ("        " if line.startswith("%%") else "    ") + line
-
-
 def make_readonly_dx(files: dict[str, bytes]) -> bytes:
-    output = ["%%DX v1.3.1\n"]
-    for name in sorted(files):
+    normalized: dict[str, bytes] = {}
+    for name, data in files.items():
         name = safe_dx_path(name)
-        data = files[name]
         if data.startswith(b"\xef\xbb\xbf") or b"\x00" in data:
             raise AppError(f"readonly evidence must be UTF-8 text without BOM: {name}")
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise AppError(f"readonly evidence is not UTF-8: {name}") from exc
-        text = text.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
-        output.append(f'%%FILE path="{name}" readonly="true"\n')
-        if text:
-            output.extend(dx_quote_payload_line(line) + "\n" for line in text.split("\n"))
-        output.append("%%ENDBLOCK\n")
-    output.append("%%END\n")
-    encoded = "".join(output).encode("utf-8")
-    validate_generated_dx(encoded, files)
+        normalized[name] = text.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
+    try:
+        encoded = dx.pack_bytes(normalized, True)
+    except dx.DxError as exc:
+        raise AppError(str(exc)) from exc
+    validate_generated_dx(encoded, normalized)
     return encoded
 
 
 def validate_generated_dx(carrier: bytes, expected: dict[str, bytes]) -> None:
-    text = carrier.decode("utf-8")
-    if "\r" in text or not text.startswith("%%DX v1.3.1\n") or not text.endswith("%%END\n"):
+    try:
+        version, found, readonly, _notes = dx.parse_bytes(carrier)
+    except dx.DxError as exc:
+        raise AppError(f"generated DX carrier failed canonical framing validation: {exc}") from exc
+    if version != dx.VERSION:
         raise AppError("generated DX carrier failed canonical framing validation")
-    lines = text.splitlines()
-    found: dict[str, bytes] = {}
-    attrs_re = re.compile(r'(\w+)="([^"]*)"')
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if line.startswith("%%FILE"):
-            attrs = dict(attrs_re.findall(line))
-            name = attrs.get("path")
-            if not name or attrs.get("readonly") != "true" or name in found:
-                raise AppError("generated DX carrier has invalid FILE attributes")
-            index += 1
-            body = []
-            while index < len(lines) and lines[index] != "%%ENDBLOCK":
-                payload = lines[index]
-                if not payload.startswith("    "):
-                    raise AppError("generated DX carrier has unindented payload")
-                payload = payload[4:]
-                if payload.startswith("    %%"):
-                    payload = payload[4:]
-                body.append(payload)
-                index += 1
-            if index >= len(lines):
-                raise AppError("generated DX carrier has unterminated FILE block")
-            found[name] = (("\n".join(body) + "\n") if body else "").encode()
-        index += 1
-    normalized_expected = {
-        name: (data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").rstrip("\n") + ("\n" if data else "")).encode()
-        for name, data in expected.items()
-    }
-    if found != normalized_expected:
+    normalized_expected = dict(expected)
+    if found != normalized_expected or any(not value for value in readonly.values()):
         raise AppError("generated DX carrier failed decoded-byte comparison")
 
 
