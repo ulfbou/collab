@@ -29,7 +29,7 @@
     },
     "priorStateIdentity": {
       "type": "string",
-      "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+      "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
     },
     "priorState": {
       "type": "object",
@@ -39,13 +39,13 @@
     },
     "boundaryId": {
       "type": "string",
-      "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+      "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
     },
     "attachedReceiptIds": {
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+        "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
       },
       "uniqueItems": true
     },
@@ -53,7 +53,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+        "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
       },
       "uniqueItems": true
     },

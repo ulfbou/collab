@@ -53,35 +53,35 @@
       "properties": {
         "baseline": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "configuration": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "validator": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "state": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "intent": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "authority": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "obligation": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         },
         "subject": {
           "type": "string",
-          "pattern": "^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         }
       }
     },

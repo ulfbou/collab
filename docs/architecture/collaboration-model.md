@@ -134,6 +134,15 @@ Existing Lead and Senior behavior remains available until a later bounded issue
 migrates its consumer. This architecture does not delete either profile or
 rewrite the existing delivery workflow.
 
+The legacy Lead selection profile projects to `SELECT_INCREMENT`; the legacy
+Senior implementation profile projects to `CONTINUE_CANDIDATE`. Generated
+packages identify Current State, Development Intent, AuthoritySet, Boundary,
+Receipt, Collaboration Result, and Result Acceptance as the primary contracts.
+Role-specific schemas, prompts, and handoff files remain compatibility
+adapters, not independent state or acceptance authorities. Legacy package
+validation is a handoff check, not Result Acceptance; receipt applicability
+and acceptance continue to follow their existing contracts.
+
 `repository-state.json` remains a compatibility representation. It is not
 retroactively treated as the complete Current State Record. Current State
 identity and migration belong to later implementation increments.

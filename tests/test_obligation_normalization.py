@@ -27,6 +27,21 @@ class Tests(unittest.TestCase):
   q=copy.deepcopy(self.req);q['verification']['target']='x';self.assertNotEqual(base,self.runn(r=q).value['obligations'][0]['obligationId'])
  def test_source_content_changes_identity(self):
   s=copy.deepcopy(self.issue);s['contentIdentity']='sha256:issue-content:v1:'+'8'*64;i=copy.deepcopy(self.intent);i['source']['contentIdentity']=s['contentIdentity'];i['provenance'][0]['identity']=s['contentIdentity'];self.assertNotEqual(self.runn().value['obligationSetId'],self.runn(s=s,i=i).value['obligationSetId'])
+ def test_current_state_identity_source_format_requires_digest(self):
+  valid_ids=('sha256:'+'6'*64,'sha256:v1:'+'6'*64,'sha256:issue-content:v1:'+'6'*64)
+  for identity in valid_ids:
+   source=copy.deepcopy(self.issue);source['contentIdentity']=identity
+   intent=copy.deepcopy(self.intent);intent['source']['contentIdentity']=identity;intent['provenance'][0]['identity']=identity
+   normalized=self.runn(s=source,i=intent)
+   self.assertTrue(normalized.valid,identity)
+   self.v.validate(normalized.value)
+  malformed_ids=('sha256:v1:','sha256:v1:\n','sha256:v1:'+'6'*64+'x','sha256:issue_content:v1:'+'6'*64)
+  for identity in malformed_ids:
+   source=copy.deepcopy(self.issue);source['contentIdentity']=identity
+   intent=copy.deepcopy(self.intent);intent['source']['contentIdentity']=identity;intent['provenance'][0]['identity']=identity
+   self.assertEqual('invalid',self.runn(s=source,i=intent).status,repr(identity))
+   output=copy.deepcopy(self.runn().value);output['provenance'][0]['contentIdentity']=identity
+   with self.assertRaises(ValidationError,msg=repr(identity)):self.v.validate(output)
  def test_missing_fields_explicit(self):
   for f in ('statement','affectedScope','requiredEvidence','verification','limitations'):
    q=copy.deepcopy(self.req);q.pop(f);x=self.runn(r=q);self.v.validate(x.value);self.assertIn(f,x.value['incompleteObligations'][0]['missingFields'])

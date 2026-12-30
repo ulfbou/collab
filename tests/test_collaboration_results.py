@@ -1,4 +1,4 @@
-import copy, json
+import copy, json, runpy
 from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
@@ -16,6 +16,47 @@ def code(v):
 def test_minimal_completed_and_legacy_adapter():
     r=normalize_collaboration_result(base()); assert r.valid and r.value["resultId"].startswith("sha256:collaboration-result:v1:")
     assert render_legacy_result(base(),"Senior").value["status"]=="completed"
+
+def test_current_state_capture_id_is_accepted_by_result_and_schema():
+    evidence=runpy.run_path(str(Path(__file__).parents[1]/"collab-evidence.py"))
+    v=base();v["inputCaptureId"]=evidence["current_state_capture_id"]()
+    r=normalize_collaboration_result(v)
+    assert r.valid and r.value["inputCaptureId"]==v["inputCaptureId"]
+    schema=json.loads((Path(__file__).parents[1]/"schemas/collaboration-result.schema.json").read_text())
+    assert not list(Draft202012Validator(schema).iter_errors(r.value))
+
+def test_current_state_identity_is_accepted_as_semantic_state_id():
+    v=base();v["semanticStateId"]="sha256:v1:"+"a"*64
+    result=normalize_collaboration_result(v)
+    assert result.valid and result.value["semanticStateId"]==v["semanticStateId"]
+    schema=json.loads((Path(__file__).parents[1]/"schemas/collaboration-result.schema.json").read_text())
+    assert not list(Draft202012Validator(schema).iter_errors(result.value))
+
+@pytest.mark.parametrize("capture",["capture:20261230T101911.629Z-abcdef12","capture:20261230T101911.629000Z-ABCDEF12","capture:test"])
+def test_malformed_current_state_capture_id_is_rejected(capture):
+    v=base();v["inputCaptureId"]=capture
+    assert code(v)=="identity"
+    normalized=normalize_collaboration_result(base()).value;normalized["inputCaptureId"]=capture
+    schema=json.loads((Path(__file__).parents[1]/"schemas/collaboration-result.schema.json").read_text())
+    assert list(Draft202012Validator(schema).iter_errors(normalized))
+
+@pytest.mark.parametrize("identity", [
+    "sha256:"+H,
+    "sha256:v1:"+H,
+    "sha256:boundary:v1:"+H,
+])
+def test_legitimate_identity_formats_remain_accepted(identity):
+    v=base(); v["semanticStateId"]=identity
+    assert normalize_collaboration_result(v).valid
+
+@pytest.mark.parametrize("identity", [
+    "sha256:v1:"+H+"\n",
+    "sha256:boundary:v1:"+H+" ",
+    "sha256:UPPER:v1:"+H,
+])
+def test_newline_and_malformed_identity_formats_are_rejected(identity):
+    v=base(); v["semanticStateId"]=identity
+    assert code(v)=="identity"
 
 def test_complete_valid_result_and_internal_references():
     v=base(); v["artifacts"]=[{"id":"a","description":"candidate","identity":I("artifact"),"path":"out\\x.txt"}]; v["receipts"]=[{"id":"r","description":"receipt","identity":I("receipt")}]; v["claims"]=[{"id":"c","description":"done","artifactRefs":["a"],"receiptRefs":["r"]}]; v["changedPaths"]=["b.py","a.py"]
