@@ -12,7 +12,8 @@ from typing import Any, Mapping
 RESULT_SCHEMA = "collab/collaboration-result/v1"
 NORMALIZATION_VERSION = "1"
 OUTCOMES = {"completed", "failed", "blocked", "not-applicable"}
-IDENTITY = re.compile(r"^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$")
+IDENTITY = re.compile(r"^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})$")
+CAPTURE_ID = re.compile(r"^capture:[0-9]{8}T[0-9]{6}\.[0-9]{6}Z-[0-9a-f]{8}$")
 BOUNDARY_ID = re.compile(r"^sha256:boundary:v1:[0-9a-f]{64}$")
 RESULT_ID = re.compile(r"^sha256:collaboration-result:v1:[0-9a-f]{64}$")
 
@@ -80,6 +81,12 @@ def _records(v: Any, path: str, kind: str) -> tuple[list[dict[str, Any]] | None,
             rec[key] = vals
         for key in ("status", "identity", "mediaType", "details"):
             if key in raw:
+                if key == "identity" and (
+                    not isinstance(raw[key], str)
+                    or "\r" in raw[key]
+                    or "\n" in raw[key]
+                ):
+                    return None, _diag("identity", f"{path}/{i}/identity", "invalid identity")
                 val = _text(raw[key])
                 if val is None: return None, _diag("text", f"{path}/{i}/{key}", "must be non-empty")
                 rec[key] = val
@@ -89,7 +96,11 @@ def _records(v: Any, path: str, kind: str) -> tuple[list[dict[str, Any]] | None,
             rec["path"] = vals[0]
         if kind in {"artifact", "receipt"} and "identity" not in rec:
             return None, _diag("required", f"{path}/{i}/identity", "identity is required")
-        if "identity" in rec and not IDENTITY.fullmatch(rec["identity"]):
+        if "identity" in rec and (
+            "\r" in rec["identity"]
+            or "\n" in rec["identity"]
+            or not IDENTITY.fullmatch(rec["identity"])
+        ):
             return None, _diag("identity", f"{path}/{i}/identity", "invalid identity")
         out.append(rec)
     return sorted(out, key=lambda x: x["id"]), None
@@ -110,8 +121,11 @@ def normalize_collaboration_result(value: Any) -> ContractResult:
     if br != responsibility: return _diag("responsibility-mismatch", "/responsibility", "responsibility must match its Boundary Descriptor")
     outcome = value.get("outcome")
     if outcome not in OUTCOMES: return _diag("outcome", "/outcome", "unsupported outcome")
-    capture = _text(value.get("inputCaptureId")); semantic = _text(value.get("semanticStateId"))
-    if not capture or not IDENTITY.fullmatch(capture): return _diag("identity", "/inputCaptureId", "invalid identity")
+    capture_raw = value.get("inputCaptureId")
+    semantic_raw = value.get("semanticStateId")
+    capture = capture_raw if isinstance(capture_raw, str) and "\r" not in capture_raw and "\n" not in capture_raw else None
+    semantic = semantic_raw if isinstance(semantic_raw, str) and "\r" not in semantic_raw and "\n" not in semantic_raw else None
+    if not capture or not (IDENTITY.fullmatch(capture) or CAPTURE_ID.fullmatch(capture)): return _diag("identity", "/inputCaptureId", "invalid identity")
     if not semantic or not IDENTITY.fullmatch(semantic): return _diag("identity", "/semanticStateId", "invalid identity")
     app = value.get("applicabilityIdentities")
     if not isinstance(app, Mapping) or not app: return _diag("required", "/applicabilityIdentities", "at least one applicability identity is required")

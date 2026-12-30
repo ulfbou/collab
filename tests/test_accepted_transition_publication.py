@@ -21,6 +21,14 @@ def test_real_issue71_acceptance_is_unmodified_and_replay_is_deterministic(tmp_p
     current=resolve_current(tmp_path); assert current['currentState']['observations']=={'keep':'observations'}
     hist=current['currentState']['acceptedHistory']; assert hist[0]=={'old':'history'}; assert hist[-1]['satisfiedNormalizedObligationIdentities']==a['satisfiedObligations']
 
+def test_current_state_capture_id_survives_acceptance_and_publication(tmp_path):
+    source=H['result']()
+    source['inputCaptureId']=prior(accepted())['captureId']
+    decision=accept_collaboration_result(source,H['control']()).value
+    assert decision['outcome']=='ACCEPTED'
+    publish_accepted_transition(tmp_path,inp(decision,bootstrap=True))
+    assert resolve_current(tmp_path)['currentState']['captureId']==source['inputCaptureId']
+
 def test_acceptance_id_is_not_a_substitute(tmp_path):
     a=accepted(); a['acceptanceId']=a.pop('acceptanceDecisionId')
     with pytest.raises(PublicationError): publish_accepted_transition(tmp_path,inp(a,bootstrap=True))

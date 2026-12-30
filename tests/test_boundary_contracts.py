@@ -19,6 +19,33 @@ class BoundaryContractTests(unittest.TestCase):
         self.schemas["boundary-descriptor"].validate(self.boundary)
         self.schemas["receipt"].validate(self.receipt)
 
+    def test_current_state_identity_is_accepted_by_boundary_receipt_and_transition(self):
+        state_identity = "sha256:v1:" + "c" * 64
+        identities = dict(self.ids)
+        identities["state"] = state_identity
+        boundary = create_boundary_descriptor(
+            responsibility="Continue accepted candidate",
+            scope=["collab"],
+            identities=identities,
+        ).value
+        self.schemas["boundary-descriptor"].validate(boundary)
+        receipt = issue_receipt(
+            boundary,
+            candidate_identity=identities["subject"],
+            mutation_identity="sha256:mutation:v1:" + "d" * 64,
+            completion_identity="sha256:completion:v1:" + "e" * 64,
+            evidence_identities=["sha256:evidence:v1:" + "f" * 64],
+        ).value
+        self.schemas["receipt"].validate(receipt)
+        prior = {"stateIdentity": state_identity, "captureId": "capture:20261230T101911.629000Z-abcdef12"}
+        transition = create_state_transition(
+            prior_state=prior,
+            boundary=boundary,
+            attached_receipt_ids=[receipt["receiptId"]],
+            proposed_state={"phase": "continued"},
+        ).value
+        self.schemas["state-transition"].validate(transition)
+
     def test_each_material_boundary_identity_changes_boundary_identity(self):
         for name in self.ids:
             changed = dict(self.ids); changed[name] = "sha256:changed:v1:"+"a"*64

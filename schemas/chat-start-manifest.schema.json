@@ -4,14 +4,32 @@
   "title": "Chat Start Manifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "packageType", "repository", "evidenceHead", "files"],
+  "required": ["schemaVersion", "packageType", "repository", "evidenceHead"],
   "properties": {
     "schemaVersion": {"const": "1.0"},
     "packageType": {"enum": ["LEAD_CHAT_START", "SENIOR_CHAT_START"]},
+    "compatibilityProfile": {"type": "string", "minLength": 1},
     "repository": {"type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$"},
     "evidenceHead": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "stateIdentity": {"type": "string", "pattern": "^sha256:v1:[0-9a-f]{64}$"},
+    "captureId": {"type": "string", "pattern": "^capture:[0-9]{8}T[0-9]{6}\\.[0-9]{6}Z-[0-9a-f]{8}(?![\\s\\S])"},
+    "freshCaptureId": {"type": "string", "pattern": "^capture:[0-9]{8}T[0-9]{6}\\.[0-9]{6}Z-[0-9a-f]{8}(?![\\s\\S])"},
+    "stateSource": {"enum": ["accepted-publication", "fresh-capture"]},
+    "boundaryId": {"type": "string", "pattern": "^sha256:boundary:v1:[0-9a-f]{64}$"},
+    "intentId": {"type": "string", "pattern": "^sha256:development-intent:v1:[0-9a-f]{64}$"},
+    "authoritySetId": {"type": "string", "pattern": "^sha256:authority-set:v1:[0-9a-f]{64}$"},
+    "obligationSetId": {"type": "string", "pattern": "^sha256:obligation-set:v1:[0-9a-f]{64}$"},
     "decision": {"type": "string"},
     "files": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
   },
-  "allOf": [{"if": {"properties": {"packageType": {"const": "LEAD_CHAT_START"}}}, "then": {"required": ["files"]}}, {"if": {"properties": {"packageType": {"const": "SENIOR_CHAT_START"}}}, "then": {"required": ["decision"]}}]
+  "allOf": [
+    {
+      "if": {"properties": {"packageType": {"const": "LEAD_CHAT_START"}}},
+      "then": {"required": ["compatibilityProfile", "stateIdentity", "captureId", "freshCaptureId", "stateSource", "files"]}
+    },
+    {
+      "if": {"properties": {"packageType": {"const": "SENIOR_CHAT_START"}}},
+      "then": {"required": ["compatibilityProfile", "stateIdentity", "captureId", "stateSource", "decision"]}
+    }
+  ]
 }

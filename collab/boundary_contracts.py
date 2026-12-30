@@ -13,7 +13,7 @@ RECEIPT_SCHEMA = "collab/receipt/v1"
 TRANSITION_SCHEMA = "collab/state-transition/v1"
 NORMALIZATION_VERSION = "1"
 IDENTITY_PATTERN = re.compile(
-    r"^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$"
+    r"^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})$"
 )
 BOUNDARY_ID_PATTERN = re.compile(
     r"^sha256:boundary:v1:[0-9a-f]{64}$"
@@ -72,13 +72,20 @@ def _invalid(
 def _text(value: Any) -> str | None:
     return (
         value.strip()
-        if isinstance(value, str) and value.strip()
+        if isinstance(value, str) and "\r" not in value and "\n" not in value and value.strip()
         else None
     )
 
 
 def _identity_value(value: Any) -> str | None:
-    text = _text(value)
+    text = (
+        value.strip()
+        if isinstance(value, str)
+        and "\r" not in value
+        and "\n" not in value
+        and value.strip()
+        else None
+    )
     return (
         text
         if text and IDENTITY_PATTERN.fullmatch(text)

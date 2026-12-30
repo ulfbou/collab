@@ -179,7 +179,7 @@
         },
         "contentIdentity": {
           "type": "string",
-          "pattern": "^sha256:(?:[0-9a-f]{64}|[a-z-]+:v1:[0-9a-f]{64})$"
+          "pattern": "^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})(?![\\s\\S])"
         }
       }
     },

@@ -41,6 +41,11 @@ _KERNEL_CONTRACTS = (
         "document": "docs/contracts/result-acceptance.md",
         "schema": "schemas/result-acceptance.schema.json",
     },
+    {
+        "id": "obligationSet",
+        "document": "docs/contracts/obligation-set.md",
+        "schema": "schemas/obligation-set.schema.json",
+    },
 )
 
 _PROFILES = {
@@ -60,6 +65,7 @@ _PROFILES = {
             "receipt",
             "collaborationResult",
             "resultAcceptance",
+            "obligationSet",
         ],
         "compatibilityAdapters": [
             "selection.json",
@@ -88,6 +94,7 @@ _PROFILES = {
             "receipt",
             "collaborationResult",
             "resultAcceptance",
+            "obligationSet",
         ],
         "compatibilityAdapters": [
             "delivery-brief.md",

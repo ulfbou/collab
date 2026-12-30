@@ -17,7 +17,7 @@ STATUSES = frozenset({"COMPLETED", "FAILED", "NOT_ATTEMPTED"})
 FAILURE_OWNERS = frozenset({"CANDIDATE", "WORKFLOW", "ENVIRONMENT", "AUTHORITY", "CONSISTENCY"})
 BOUNDARY_ID = re.compile(r"^sha256:boundary:v1:[0-9a-f]{64}$")
 RECEIPT_ID = re.compile(r"^sha256:receipt:v1:[0-9a-f]{64}$")
-IDENTITY = re.compile(r"^sha256:(?:[a-z][a-z0-9-]*:v1:)?[0-9a-f]{64}$")
+IDENTITY = re.compile(r"^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})$")
 CODE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 

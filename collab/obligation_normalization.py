@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any,Mapping,Sequence
 from .development_intent import Diagnostic
 OBLIGATION_SET_SCHEMA="collab/obligation-set/v1"; OBLIGATION_NORMALIZATION_VERSION="1"
-CID=re.compile(r"^sha256:(?:[0-9a-f]{64}|[a-z-]+:v1:[0-9a-f]{64})$")
+CID=re.compile(r"^sha256:(?:[0-9a-f]{64}|v1:[0-9a-f]{64}|[a-z][a-z0-9-]*:v1:[0-9a-f]{64})$")
 ROLES={"change-authorization","durable-authority","observed-evidence"}; KINDS={"issue","operational-authorization","policy","contract","schema","decision","documentation","repository-observation"}; VK={"command","schema","inspection","comparison","hosted-query"}
 @dataclass(frozen=True)
 class ObligationNormalizationResult:

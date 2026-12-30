@@ -6,6 +6,8 @@ The contract keeps pre-continuation identities, reported observations, producer 
 
 The content-derived `resultId` is SHA-256 over canonical UTF-8 JSON of every normalized semantic field except `resultId` itself. Set-like fields and record collections are normalized deterministically. Paths are workspace-relative POSIX paths.
 
+`inputCaptureId` accepts a Current State Record `captureId` or the previously supported SHA-256 identity form. A capture ID identifies a capture event, not Result Acceptance or a state transition. `semanticStateId` accepts the Current State Record `stateIdentity` form (`sha256:v1:<digest>`) as well as the previously supported SHA-256 identities.
+
 Outcomes are `completed`, `failed`, `blocked`, and `not-applicable`. Failed and blocked results may preserve partial artifacts, receipts, observations, and verification evidence. Blocked results identify the missing prerequisite or external condition. Not-applicable results identify the mismatch and cannot report completion.
 
 Claims may reference declared candidates/artifacts and receipts/verification evidence. Internal references must resolve. Reported observations are not silently promoted to established evidence or accepted claims. Obligation claims retain their referenced obligation identities.

@@ -54,3 +54,10 @@ def test_kernel_package_sources_include_authoritative_docs_and_schemas():
         expected.add(f"repository/{contract['document']}")
         expected.add(f"repository/{contract['schema']}")
     assert set(files) == expected
+
+
+def test_current_state_contract_distinguishes_kickstart_from_publication_resolution():
+    contract = (ROOT / "docs/contracts/current-state.md").read_text(encoding="utf-8")
+    assert "`collab-chat-start.sh` and `collab-chat-accept.sh`" in contract
+    assert "`collab-chat-kickstart.sh` remains a three-file compatibility bootstrap" in contract
+    assert "does not resolve `CURRENT`" in contract

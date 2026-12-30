@@ -28,6 +28,14 @@ def test_each_controlling_identity_has_distinct_diagnostic(key):
  c=control();c["identities"][key]=I("other-"+key);d=accept_collaboration_result(result(),c).value;assert CODES[key] in codes(d) and not d["transitionEligible"]
 def test_capture_change_does_not_invalidate_unchanged_material_state():
  v=result();v["inputCaptureId"]=I("later-capture");assert accept_collaboration_result(v,control()).value["outcome"]=="ACCEPTED"
+def test_current_state_capture_id_survives_acceptance():
+ v=result();v["inputCaptureId"]="capture:20261230T101911.629000Z-abcdef12"
+ d=accept_collaboration_result(v,control()).value
+ assert d["outcome"]=="ACCEPTED" and d["captureId"]==v["inputCaptureId"]
+def test_invalid_current_state_capture_does_not_authorize_transition():
+ v=result();v["inputCaptureId"]="capture:not-a-capture"
+ d=accept_collaboration_result(v,control()).value
+ assert d["outcome"]=="STRUCTURALLY_INVALID" and not d["transitionEligible"]
 def test_missing_applicability_identity_is_explicit():
  c=control();del c["identities"]["policy"];assert "APPLICABILITY_EVIDENCE_MISSING" in codes(accept_collaboration_result(result(),c).value)
 def test_scope_excess_and_read_only_mutation():
