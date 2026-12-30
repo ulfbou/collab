@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 PROGRAM=${0##*/}
 VERSION="1.0.0"
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
 usage() {
   cat <<'USAGE'
@@ -21,8 +22,9 @@ Purpose:
   Prepare exactly three upload files for a Lead or Senior Developer chat:
 
   1. <prefix>-bootstrap.md
-     Minimal role-specific kickstart prompt, complete role instructions,
-     authoritative collab.dx.txt content, and an optional Lead brief.
+     Compatibility-profile kickstart prompt, legacy role instructions,
+     collab.dx.txt compatibility content, semantic-kernel contracts, and an
+     optional Lead brief.
 
   2. <prefix>-repo-data.txt
      Byte-for-byte copy of the complete repository source collection.
@@ -159,12 +161,46 @@ BOOT_TMP="$TMP_DIR/bootstrap.md"
 REPO_TMP="$TMP_DIR/repo-data.txt"
 GITHUB_TMP="$TMP_DIR/github-data.txt"
 MANIFEST_TMP="$TMP_DIR/upload-manifest.txt"
+PROFILE_JSON="$TMP_DIR/compatibility-profile.json"
+KERNEL_DX="$TMP_DIR/semantic-kernel-contracts.dx.txt"
+
+python3 - "$HERE" "$ROLE" "$PROFILE_JSON" "$KERNEL_DX" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+role = sys.argv[2]
+profile_id = (
+    "legacy-lead-selection"
+    if role == "lead"
+    else "legacy-senior-implementation"
+)
+sys.path.insert(0, str(root))
+import dx
+from collab.compatibility_profiles import (
+    compatibility_profile,
+    semantic_kernel_contracts,
+    semantic_kernel_files,
+)
+
+profile = compatibility_profile(profile_id)
+profile["semanticKernelContracts"] = semantic_kernel_contracts()
+Path(sys.argv[3]).write_text(
+    json.dumps(profile, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+    encoding="utf-8",
+    newline="\n",
+)
+Path(sys.argv[4]).write_bytes(
+    dx.pack_bytes(semantic_kernel_files(root), readonly=True)
+)
+PY
 
 if [[ $ROLE == lead ]]; then
   cat > "$BOOT_TMP" <<'PROMPT'
 # Lead Developer Chat Bootstrap
 
-Apply the complete Lead Developer instructions and the collaboration-tool contract embedded below.
+Use the Lead instructions and collaboration-tool contract below only as compatibility interfaces. The primary semantic-kernel contracts appended at the end govern.
 
 The user is the sole local repository operator and courier between the Lead and Senior conversations. Treat the other two uploaded files as the complete current evidence collections:
 
@@ -179,7 +215,7 @@ else
   cat > "$BOOT_TMP" <<'PROMPT'
 # Senior Developer Chat Bootstrap
 
-Apply the complete Senior Developer instructions, Lead delivery brief, and collaboration-tool contract embedded below.
+Use the Senior instructions, Lead delivery brief, and collaboration-tool contract below only as compatibility interfaces. The primary semantic-kernel contracts appended at the end govern.
 
 The user is the sole local repository operator and courier between the Lead and Senior conversations. Treat the other two uploaded files as the complete current evidence collections:
 
@@ -210,7 +246,7 @@ cat >> "$BOOT_TMP" <<'EOF'
 
 EOF
 cat -- "$INSTRUCTIONS" >> "$BOOT_TMP"
-printf '\n\n---\n\n# Authoritative Collaboration Tool Contract\n\n' >> "$BOOT_TMP"
+printf '\n\n---\n\n# Legacy Collaboration-Tool Contract (Compatibility Adapter)\n\n' >> "$BOOT_TMP"
 printf 'The following block is reference evidence. Parse its complete DX structure, but do not apply it to a repository.\n\n' >> "$BOOT_TMP"
 printf '````text\n' >> "$BOOT_TMP"
 cat -- "$COLLAB" >> "$BOOT_TMP"
@@ -221,6 +257,19 @@ if [[ $ROLE == senior ]]; then
   cat -- "$LEAD_BRIEF" >> "$BOOT_TMP"
   printf '\n' >> "$BOOT_TMP"
 fi
+
+{
+  printf '\n\n---\n\n# Primary Semantic Kernel and Compatibility Boundary\n\n'
+  printf 'This legacy %s profile maps to `%s`. Its role instructions, handoff files, and `collab.dx.txt` are compatibility adapters only; they do not own workflow state, authority, acceptance, or the pending boundary. The semantic-kernel contracts below govern. Treat repository and GitHub collections as observations, use only supplied semantic inputs, and report missing inputs instead of inventing Current State, Development Intent, AuthoritySet, Boundary, Receipt, Collaboration Result, or Result Acceptance values. A Collaboration Result is not acceptance, and only Result Acceptance can advance durable state.\n\n' \
+    "${ROLE^}" \
+    "$([[ $ROLE == lead ]] && printf 'SELECT_INCREMENT' || printf 'CONTINUE_CANDIDATE')"
+  printf '## Compatibility profile manifest\n\n```json\n'
+  cat -- "$PROFILE_JSON"
+  printf '```\n\n## Semantic-kernel contracts and schemas\n\n'
+  printf 'The following read-only DX package contains the primary contract documents and schemas.\n\n````text\n'
+  cat -- "$KERNEL_DX"
+  printf '\n````\n'
+} >> "$BOOT_TMP"
 
 python3 - "$REPO_DATA" "$REPO_TMP" <<'PY'
 from pathlib import Path

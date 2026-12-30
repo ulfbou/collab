@@ -35,6 +35,38 @@ test -s .dx/collab/lead-chat-start.dx.txt
 grep -q '^%%DX v2.0.0$' .dx/collab/lead-chat-start.dx.txt
 grep -q '^%%FILE path="repository-state.json" readonly="true"' .dx/collab/lead-chat-start.dx.txt
 grep -q '^%%FILE path="repository-evidence.dx.txt" readonly="true"' .dx/collab/lead-chat-start.dx.txt
+python3 - <<'PY'
+import importlib.util
+import json
+import os
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location(
+    "chat", os.path.join(os.environ["COLLAB_SOURCE_ROOT"], "collab-chat.py")
+)
+chat = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(chat)
+package, _ = chat.dx_parse(Path(".dx/collab/lead-chat-start.dx.txt"))
+profile = json.loads(package["compatibility-profile.json"])
+state = json.loads(package["current-state.json"])
+manifest = json.loads(package["manifest.json"])
+assert profile["profileId"] == manifest["compatibilityProfile"] == "legacy-lead-selection"
+assert profile["semanticAction"] == "SELECT_INCREMENT"
+assert profile["workflowStateAuthority"] == "NONE"
+assert state["stateIdentity"] == manifest["stateIdentity"]
+assert state["captureId"] == manifest["captureId"]
+kernel_path = Path("semantic-kernel.dx.txt")
+kernel_path.write_bytes(package["semantic-kernel-contracts.dx.txt"])
+kernel, _ = chat.dx_parse(kernel_path)
+kernel_path.unlink()
+assert "repository/docs/contracts/current-state.md" in kernel
+assert "repository/docs/contracts/development-intent.md" in kernel
+assert "repository/docs/contracts/boundaries.md" in kernel
+assert "repository/docs/contracts/collaboration-result.md" in kernel
+assert "repository/docs/contracts/result-acceptance.md" in kernel
+assert "repository/schemas/current-state.schema.json" in kernel
+assert "repository/schemas/authority-set.schema.json" in kernel
+PY
 printf 'PASS: one-file Lead startup package generated\n'
 
 head=$(git rev-parse HEAD)
@@ -101,6 +133,35 @@ printf 'PASS: selection dry-run validates without acceptance writes\n'
 test -s .dx/collab/accepted-selection.dx.txt
 test -s .dx/collab/senior-chat-start.dx.txt
 grep -q '^%%FILE path="delivery-brief.md" readonly="true"' .dx/collab/senior-chat-start.dx.txt
+python3 - <<'PY'
+import importlib.util
+import json
+import os
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location(
+    "chat", os.path.join(os.environ["COLLAB_SOURCE_ROOT"], "collab-chat.py")
+)
+chat = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(chat)
+package, _ = chat.dx_parse(Path(".dx/collab/senior-chat-start.dx.txt"))
+profile = json.loads(package["compatibility-profile.json"])
+state = json.loads(package["current-state.json"])
+manifest = json.loads(package["manifest.json"])
+assert profile["profileId"] == manifest["compatibilityProfile"] == "legacy-senior-implementation"
+assert profile["semanticAction"] == "CONTINUE_CANDIDATE"
+assert profile["workflowStateAuthority"] == "NONE"
+assert state["stateIdentity"] == manifest["stateIdentity"]
+assert state["captureId"] == manifest["captureId"]
+kernel_path = Path("semantic-kernel.dx.txt")
+kernel_path.write_bytes(package["semantic-kernel-contracts.dx.txt"])
+kernel, _ = chat.dx_parse(kernel_path)
+kernel_path.unlink()
+assert "repository/docs/contracts/receipts.md" in kernel
+assert "repository/schemas/boundary-descriptor.schema.json" in kernel
+assert "repository/schemas/collaboration-result.schema.json" in kernel
+assert "repository/schemas/result-acceptance.schema.json" in kernel
+PY
 printf 'PASS: valid Lead selection generates one-file Senior package\n'
 
 sed -i 's#feat/conversation-bootstrap#feat/issue-7-bootstrap#' selection.json
@@ -115,8 +176,23 @@ s=importlib.util.spec_from_file_location(
 )
 m=importlib.util.module_from_spec(s)
 s.loader.exec_module(m)
+files={
+    name:Path(name).read_bytes()
+    for name in (
+        'selection.json',
+        'decision.md',
+        'delivery-brief.md',
+        'senior-kickstart.md',
+        'required-evidence.json',
+    )
+}
+Path('bad-selection.dx.txt').write_bytes(m.dx_pack(files,False))
 PY
-! "$HERE/collab-chat-accept.sh" bad-selection.dx.txt --dry-run >/dev/null 2>&1
+if "$HERE/collab-chat-accept.sh" bad-selection.dx.txt --dry-run > bad-selection.out 2>&1; then
+  printf 'FAIL: branch names containing issue numbers were accepted\n' >&2
+  exit 1
+fi
+grep -q 'without an issue number' bad-selection.out
 printf 'PASS: branch names containing issue numbers are rejected\n'
 
 "$HERE/collab-chat-start.sh" --repo example/chat-workflow --no-github --include README.md --out .dx/collab/included.dx.txt >/dev/null

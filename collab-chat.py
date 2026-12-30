@@ -4,6 +4,11 @@ import argparse, datetime as dt, hashlib, json, os, re, subprocess, sys, tempfil
 from pathlib import Path, PurePosixPath
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dx
+from collab.compatibility_profiles import (
+    compatibility_profile,
+    semantic_kernel_contracts,
+    semantic_kernel_files,
+)
 
 DECISIONS={"START_EXISTING_ISSUE","REFINE_EXISTING_ISSUE","CREATE_WORK_ITEM","REPAIR_PLANNING_STRUCTURE","USER_DECISION_REQUIRED"}
 PLACEHOLDER=re.compile(r'(?i)\b(?:TODO|TBD|PLACEHOLDER|FIXME)\b')
@@ -151,10 +156,10 @@ def repo_evidence(root,tracked,max_bytes,excludes,includes=None):
         files["repository/" + rel] = normalized if not normalized or normalized.endswith(b"\n") else normalized + b"\n"
     return dx_pack(files,True)
 
-LEAD='''# Lead Developer Instructions\n\nRead every file in this package before deciding. Assess planning readiness and select or prepare exactly one bounded work item. Prefer accepted roadmap, milestone, issue, PR, and source evidence. Do not implement. Do not return a menu. Do not ask what the user wants unless a genuine product choice cannot be derived. Return one complete Lead decision and one writable DX v2.0.0 package named `lead-selection.dx.txt`.\n'''
-WORKFLOW='''# Conversation Workflow\n\nThe user is the sole local operator and courier. The Lead must return exactly one decision: `START_EXISTING_ISSUE`, `REFINE_EXISTING_ISSUE`, `CREATE_WORK_ITEM`, `REPAIR_PLANNING_STRUCTURE`, or `USER_DECISION_REQUIRED`. For implementation-ready work, the return package contains `selection.json`, `decision.md`, `delivery-brief.md`, `senior-kickstart.md`, and `required-evidence.json`. For planning decisions it contains `selection.json`, `decision.md`, and a complete `planning-change.md`. The first response must begin with `LEAD DECISION`. End with exact user actions and stop.\n'''
-KICK='''# Lead Developer Chat Bootstrap\n\nTreat this one DX document as a virtual read-only workspace. Parse every contained file. Repository facts are in `repository-state.json`; complete source evidence is in `repository-evidence.dx.txt`; GitHub evidence is in `github-evidence.json`. Start immediately. Do not ask the user to re-upload embedded evidence. Produce exactly one normalized decision under the output contract.\n'''
-SENIOR='''# Senior Developer Instructions\n\nTreat the accepted Lead delivery brief as the fixed PR boundary. Produce complete files with no placeholders and exact runnable commands. Use existing collab tools instead of recreating coordinator phases. Take the shortest safe path through one `collab-delivery-run.sh` cycle. Return exact files for Lead assessment and stop before PR creation.\n'''
+LEAD='''# Lead Developer Instructions\n\nThis legacy Lead presentation is the `SELECT_INCREMENT` compatibility profile. The Current State Record, Development Intent, AuthoritySet, Boundary Descriptor, Receipts, Collaboration Results, and Result Acceptance contracts in this package are primary. The profile and legacy selection artifacts own no workflow state. Validation of the legacy selection package is a handoff check, not Result Acceptance. Use `repository-state.json` only as the documented compatibility projection of `current-state.json`; report missing semantic inputs instead of inventing them. Read the package, select or prepare exactly one bounded increment, and do not implement. Preserve the existing `LEAD DECISION` heading and `lead-selection.dx.txt` return interface as compatibility adapters.\n'''
+WORKFLOW='''# Conversation Workflow (Legacy Compatibility Adapter)\n\nThe user remains the local operator and courier. Preserve the existing Lead decisions, return filenames, first heading, and `nextConversation` values as compatibility interfaces. These role-specific shapes are adapters only: the semantic-kernel contracts and Result Acceptance remain authoritative, and neither Lead nor Senior profiles own workflow state. The user must receive exact next actions and the workflow stops at the existing boundary.\n'''
+KICK='''# Lead Developer Chat Bootstrap\n\nTreat this DX document as a virtual read-only workspace. `current-state.json` is the semantic state record; `repository-state.json` is retained only as its compatibility projection. The compatibility-profile manifest identifies the `SELECT_INCREMENT` action and primary contracts. Read the embedded semantic-kernel contracts and evidence before deciding. Preserve the existing Lead return package only as an adapter, and do not infer missing state or acceptance.\n'''
+SENIOR='''# Senior Developer Instructions\n\nThis legacy Senior presentation is the `CONTINUE_CANDIDATE` compatibility profile. Continue only the candidate and pending boundary established by the semantic-kernel contracts in this package. Preserve receipt applicability and acceptance requirements. The Lead brief and legacy selection are adapter inputs, not authority to replace Current State, Development Intent, AuthoritySet, or Boundary Descriptor. Return a Collaboration Result for Result Acceptance; never claim that legacy package validation, the profile, a receipt, or the result itself advances durable state. Preserve the existing Senior chat and delivery interfaces as compatibility adapters.\n'''
 
 def start(args):
     root=repo_root(); repo=args.repo or origin_repo(root)
@@ -167,7 +172,7 @@ def start(args):
         croot=(root/args.consumer_root).resolve()
         if not croot.is_dir(): raise Error(f"consumer root not found: {args.consumer_root}")
         relationships["consumers"].append({"repository":origin_repo(croot),"root":os.path.relpath(croot,root).replace(os.sep,"/")})
-    state,ghdata,tracked=collect_git(root,repo,github,args.recent_closed,args.recent_commits,relationships)
+    state,ghdata,tracked,current_state=collect_git(root,repo,github,args.recent_closed,args.recent_commits,relationships)
     out=Path(args.out); out=out if out.is_absolute() else root/out
     planned=[str(out),f'{len(tracked)} tracked files',f'GitHub evidence: {"available" if github else "unavailable"}']
     if args.dry_run:
@@ -179,9 +184,11 @@ def start(args):
     else:
         contract = dx_pack({"workflow.md": WORKFLOW.encode()}, True)
     repo_dx=repo_evidence(root,tracked,args.max_file_bytes,args.exclude,args.include)
+    profile=compatibility_profile("legacy-lead-selection")
+    profile["semanticKernelContracts"]=semantic_kernel_contracts()
     output_contract={"schemaVersion":"1.0","requiredFirstHeading":"LEAD DECISION","decisions":sorted(DECISIONS),"returnPackage":"lead-selection.dx.txt","implementationFiles":["selection.json","decision.md","delivery-brief.md","senior-kickstart.md","required-evidence.json"],"planningFiles":["selection.json","decision.md","planning-change.md"]}
-    manifest={"schemaVersion":"1.0","packageType":"LEAD_CHAT_START","repository":repo,"evidenceHead":state['repository']['head'],"files":["kickstart.md","lead-developer.md","workflow.md","repository-state.json","repository-evidence.dx.txt","github-evidence.json","collaboration-contract.dx.txt","output-contract.json"]}
-    package=dx_pack({"manifest.json":jbytes(manifest),"kickstart.md":KICK.encode(),"lead-developer.md":LEAD.encode(),"workflow.md":WORKFLOW.encode(),"repository-state.json":jbytes(state),"repository-evidence.dx.txt":repo_dx,"github-evidence.json":jbytes(ghdata),"collaboration-contract.dx.txt":contract,"output-contract.json":jbytes(output_contract)},True)
+    manifest={"schemaVersion":"1.0","packageType":"LEAD_CHAT_START","compatibilityProfile":profile["profileId"],"repository":repo,"evidenceHead":state['repository']['head'],"stateIdentity":current_state['stateIdentity'],"captureId":current_state['captureId'],"files":["kickstart.md","lead-developer.md","workflow.md","compatibility-profile.json","current-state.json","repository-state.json","repository-evidence.dx.txt","github-evidence.json","collaboration-contract.dx.txt","semantic-kernel-contracts.dx.txt","output-contract.json"]}
+    package=dx_pack({"manifest.json":jbytes(manifest),"kickstart.md":KICK.encode(),"lead-developer.md":LEAD.encode(),"workflow.md":WORKFLOW.encode(),"compatibility-profile.json":jbytes(profile),"current-state.json":jbytes(current_state),"repository-state.json":jbytes(state),"repository-evidence.dx.txt":repo_dx,"github-evidence.json":jbytes(ghdata),"collaboration-contract.dx.txt":contract,"semantic-kernel-contracts.dx.txt":dx_pack(semantic_kernel_files(Path(__file__).resolve().parent),True),"output-contract.json":jbytes(output_contract)},True)
     atomic_write(out,package)
     record_artifact(root,'chat-start',out,'conversation',{'packageType':'LEAD_CHAT_START','artifact':str(out.relative_to(root)),'evidenceHead':state['repository']['head']})
     print('=== LEAD CHAT READY ==='); print(f'Upload: {out}'); print('Send exactly: Start.'); print(f'SHA-256: {hashlib.sha256(package).hexdigest()}')
@@ -282,9 +289,11 @@ def accept(args):
     accepted=outdir/'accepted-selection.dx.txt'; atomic_write(accepted,path.read_bytes())
     record_artifact(root,'chat-accept',accepted,'selection',{'decision':decision,'artifact':str(accepted.relative_to(root)),'evidenceHead':head,'acceptedAt':dt.datetime.now(dt.timezone.utc).isoformat().replace('+00:00','Z')})
     if decision=='START_EXISTING_ISSUE':
-        state,ghdata,tracked=collect_git(root,repo,False,20,20)
-        manifest={"schemaVersion":"1.0","packageType":"SENIOR_CHAT_START","repository":repo,"evidenceHead":head,"decision":decision}
-        senior=dx_pack({"manifest.json":jbytes(manifest),"kickstart.md":files['senior-kickstart.md'],"senior-developer.md":SENIOR.encode(),"delivery-brief.md":files['delivery-brief.md'],"selection.json":files['selection.json'],"repository-state.json":jbytes(state),"repository-evidence.dx.txt":repo_evidence(root,tracked,262144,[]),"collaboration-contract.dx.txt":normalize_text_file(root/'.dx/collab.dx.txt') if (root/'.dx/collab.dx.txt').is_file() else dx_pack({"workflow.md":WORKFLOW.encode()},True)},True)
+        state,ghdata,tracked,current_state=collect_git(root,repo,False,20,20)
+        profile=compatibility_profile("legacy-senior-implementation")
+        profile["semanticKernelContracts"]=semantic_kernel_contracts()
+        manifest={"schemaVersion":"1.0","packageType":"SENIOR_CHAT_START","compatibilityProfile":profile["profileId"],"repository":repo,"evidenceHead":head,"stateIdentity":current_state["stateIdentity"],"captureId":current_state["captureId"],"decision":decision}
+        senior=dx_pack({"manifest.json":jbytes(manifest),"compatibility-profile.json":jbytes(profile),"current-state.json":jbytes(current_state),"semantic-kernel-contracts.dx.txt":dx_pack(semantic_kernel_files(Path(__file__).resolve().parent),True),"kickstart.md":files['senior-kickstart.md'],"senior-developer.md":SENIOR.encode(),"delivery-brief.md":files['delivery-brief.md'],"selection.json":files['selection.json'],"repository-state.json":jbytes(state),"repository-evidence.dx.txt":repo_evidence(root,tracked,262144,[]),"collaboration-contract.dx.txt":normalize_text_file(root/'.dx/collab.dx.txt') if (root/'.dx/collab.dx.txt').is_file() else dx_pack({"workflow.md":WORKFLOW.encode()},True)},True)
         out=outdir/'senior-chat-start.dx.txt'; atomic_write(out,senior)
         print('=== SENIOR CHAT READY ==='); print(f'Upload: {out}'); print('Send exactly: Start.')
     elif decision in {'REFINE_EXISTING_ISSUE','CREATE_WORK_ITEM','REPAIR_PLANNING_STRUCTURE'}:
@@ -330,10 +339,12 @@ def collect_git(
         relationships=relationships,
         recent_closed=recent_closed,
     )
+    current_state = evidence.current_state_record(model)
     return (
-        evidence.repository_state(model),
+        evidence.repository_state(current_state),
         model["github"],
         model["git"]["trackedTree"],
+        current_state,
     )
 
 def repo_evidence(root,tracked,max_bytes,excludes,includes=None):
