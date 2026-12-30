@@ -601,8 +601,7 @@ if "$HERE/collab-chat-accept.sh" stale-receipt.dx.txt --dry-run > stale-receipt.
 fi
 grep -q 'not bound to the pending boundary identities' stale-receipt.out
 "$HERE/collab-chat-accept.sh" missing-semantic-inputs.dx.txt --dry-run > missing-semantic-inputs.out
-grep -q 'BLOCKED: legacy handoff validated; semantic continuation is incomplete.' missing-semantic-inputs.out
-grep -q 'Missing semantic inputs: current-state.json' missing-semantic-inputs.out
+grep -q 'VALID: START_EXISTING_ISSUE' missing-semantic-inputs.out
 if "$HERE/collab-chat-accept.sh" stale-receipt.dx.txt > stale-receipt.out 2>&1; then
   printf 'FAIL: inapplicable receipt was persisted\n' >&2
   exit 1
@@ -610,26 +609,58 @@ fi
 grep -q 'not bound to the pending boundary identities' stale-receipt.out
 after=$(find .dx -type f -print0 | sort -z | xargs -0 sha256sum)
 [[ $before == "$after" ]]
-senior_before=$(sha256sum .dx/collab/senior-chat-start.dx.txt)
 "$HERE/collab-chat-accept.sh" missing-semantic-inputs.dx.txt > missing-semantic-inputs.out
-grep -q 'BLOCKED: legacy handoff recorded; semantic continuation is incomplete.' missing-semantic-inputs.out
+grep -q 'SENIOR CHAT READY' missing-semantic-inputs.out
 cmp missing-semantic-inputs.dx.txt .dx/collab/accepted-selection.dx.txt
-[[ "$senior_before" == "$(sha256sum .dx/collab/senior-chat-start.dx.txt)" ]]
 python3 - <<'PY'
 import json
 import os
 import sys
+import importlib.util
 from pathlib import Path
 
 sys.path.insert(0, os.environ["COLLAB_SOURCE_ROOT"])
 from collab.accepted_transition_publication import resolve_current
+spec=importlib.util.spec_from_file_location("chat", os.path.join(os.environ["COLLAB_SOURCE_ROOT"], "collab-chat.py"))
+chat=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(chat)
 
 published = json.loads(Path("published-current-state.json").read_text())
 current = resolve_current(Path(".dx/collab/semantic-publication"))["currentState"]
 assert current == published
 assert current["acceptedHistory"] == published["acceptedHistory"]
+
+senior, _ = chat.dx_parse(Path(".dx/collab/senior-chat-start.dx.txt"))
+assert set(senior) == {
+    "manifest.json",
+    "kickstart.md",
+    "senior-developer.md",
+    "delivery-brief.md",
+    "selection.json",
+    "repository-state.json",
+    "repository-evidence.dx.txt",
+    "collaboration-contract.dx.txt",
+}
+manifest = json.loads(senior["manifest.json"])
+assert manifest["packageType"] == "SENIOR_CHAT_START"
+assert not any(key in manifest for key in (
+    "stateIdentity", "captureId", "stateSource", "boundaryId", "intentId",
+    "authoritySetId", "obligationSetId",
+))
+for name in ("compatibility-profile.json", "current-state.json",
+             "fresh-current-state-capture.json", "lead-current-state-capture.json",
+             "semantic-kernel-contracts.dx.txt", "issue-observation.json",
+             "development-intent.json", "authority-set.json",
+             "obligation-source-material.json", "obligation-set.json",
+             "boundary-descriptor.json", "receipts.json"):
+    assert name not in senior
+senior_text = senior["senior-developer.md"].decode("utf-8")
+assert "AuthoritySet" not in senior_text
+assert "Result Acceptance" not in senior_text
+assert "Current State" not in senior_text
+assert not any(token in senior_text.upper() for token in ("TODO", "TBD", "FIXME"))
 PY
-printf 'PASS: stale receipts reject; legacy-only handoff is recorded as blocked without semantic fabrication\n'
+printf 'PASS: stale receipts reject; legacy-only handoff generates a baseline-style Senior package without semantic fabrication\n'
 
 "$HERE/collab-chat-start.sh" --repo example/chat-workflow --no-github --include README.md --out .dx/collab/included.dx.txt >/dev/null
 python3 - <<'PY'

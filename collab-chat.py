@@ -171,6 +171,7 @@ LEAD='''# Lead Developer Instructions\n\nThis legacy Lead presentation is the `S
 WORKFLOW='''# Conversation Workflow (Legacy Compatibility Adapter)\n\nThe user remains the local operator and courier. Preserve the existing Lead decisions, return filenames, first heading, and `nextConversation` values as compatibility interfaces. The legacy `accepted-selection.dx.txt` filename and selection profile `acceptedAt` timestamp record handoff validation only; they do not represent Result Acceptance or an accepted State Transition, or advance Current State. These role-specific shapes are adapters only: the semantic-kernel contracts and Result Acceptance remain authoritative, and neither Lead nor Senior profiles own workflow state. The user must receive exact next actions and the workflow stops at the existing boundary.\n'''
 KICK='''# Lead Developer Chat Bootstrap\n\nTreat this DX document as a virtual read-only workspace. `current-state.json` is the semantic state record; `repository-state.json` is retained only as its compatibility projection. A durable publication is resolved from `.dx/collab/semantic-publication/CURRENT` when present. Always return `fresh-current-state-capture.json` as hosted-issue evidence; when `stateSource` is `accepted-publication`, it contains separate new observations and must not replace the published Current State or its accepted history. Without a publication, it records the same fresh capture represented by `current-state.json`. The compatibility-profile manifest identifies the `SELECT_INCREMENT` action and primary contracts. Read the embedded semantic-kernel contracts and evidence before deciding. Preserve the existing Lead return package only as an adapter, and do not infer missing state or acceptance.\n'''
 SENIOR='''# Senior Developer Instructions\n\nThis legacy Senior presentation is the `CONTINUE_CANDIDATE` compatibility profile. Continue only the candidate and pending Boundary Descriptor bound to the Current State, Development Intent, AuthoritySet, ObligationSet, and applicable Receipts in this package. Preserve receipt applicability and acceptance requirements. The Lead brief and legacy selection are adapter inputs, not authority to replace those semantic records. Produce complete files and exact runnable commands with no placeholders. Use existing Collab tools and take the shortest safe path through one `collab-delivery-run.sh` cycle. Return the exact files for Lead assessment and stop before PR creation. Return a Collaboration Result for Result Acceptance; never claim that legacy package validation, the profile, a receipt, or the result itself advances durable state. Preserve the existing Senior chat and delivery interfaces as compatibility adapters.\n'''
+LEGACY_SENIOR='''# Senior Developer Instructions\n\nTreat the accepted Lead delivery brief as the fixed PR boundary. Produce complete files with no placeholders and exact runnable commands. Use existing collab tools instead of recreating coordinator phases. Take the shortest safe path through one `collab-delivery-run.sh` cycle. Return exact files for Lead assessment and stop before PR creation.\n'''
 
 def start(args):
     root=repo_root(); repo=args.repo or origin_repo(root)
@@ -547,10 +548,19 @@ def accept(args):
     except Exception as e: raise Error(f'invalid selection.json: {e}')
     validate_selection(selection,repo,head)
     decision=selection['decision']
-    semantic_missing=[]
+    semantic_names=('current-state.json','fresh-current-state-capture.json','issue-observation.json','development-intent.json','authority-set.json','obligation-source-material.json','obligation-set.json','boundary-descriptor.json','receipts.json')
+    semantic_present=[name for name in semantic_names if name in files]
+    legacy_semantic_package=False
+    complete_semantic_package=False
     if decision=='START_EXISTING_ISSUE':
         needed=('delivery-brief.md','senior-kickstart.md','required-evidence.json')
-        semantic_missing=[name for name in ('current-state.json','fresh-current-state-capture.json','issue-observation.json','development-intent.json','authority-set.json','obligation-source-material.json','obligation-set.json','boundary-descriptor.json','receipts.json') if name not in files]
+        if not semantic_present:
+            legacy_semantic_package=True
+        elif len(semantic_present)!=len(semantic_names):
+            missing=[name for name in semantic_names if name not in files]
+            raise Error('incomplete semantic continuation package; missing: '+', '.join(missing))
+        else:
+            complete_semantic_package=True
         if 'manifest.json' in files:
             for name in ('current-state.json','fresh-current-state-capture.json'):
                 if name not in files:
@@ -573,17 +583,18 @@ def accept(args):
         github_available=False
         try: run(*gh_command(),'auth','status',cwd=root); github_available=True
         except (FileNotFoundError,Error): pass
-        if github_available and not semantic_missing:
+        if github_available and (complete_semantic_package or legacy_semantic_package):
             try: issue=json.loads(run(*gh_command(),'issue','view',str(selection['details']['issue']['number']),'--repo',repo,'--json','number,title,body,state,labels,milestone',cwd=root))
             except Exception as e: raise Error(f'selected issue cannot be verified: {e}')
             if issue.get('state')!='OPEN': raise Error(f"selected issue #{issue.get('number')} is not open")
             if issue.get('title')!=selection['details']['issue']['title']: raise Error('selected issue title differs from current GitHub state')
-            observed={'repository':repo,**issue}
-            supplied=json.loads(files['issue-observation.json'])
-            if observed!=supplied: raise Error('issue observation differs from current GitHub state')
+            if complete_semantic_package:
+                observed={'repository':repo,**issue}
+                supplied=json.loads(files['issue-observation.json'])
+                if observed!=supplied: raise Error('issue observation differs from current GitHub state')
     fresh_state=None
     semantic=None
-    if decision=='START_EXISTING_ISSUE' and not semantic_missing:
+    if decision=='START_EXISTING_ISSUE' and complete_semantic_package:
         _state,ghdata,tracked,fresh_state=collect_git(root,repo,False,20,20)
         source_state=_json_contract(files,'current-state.json','current-state.schema.json')
         source_capture=_json_contract(files,'fresh-current-state-capture.json','current-state.schema.json')
@@ -592,14 +603,10 @@ def accept(args):
         current_state,fresh_capture=current_state_for_handoff(root,fresh_state,source_state,source_capture)
         semantic=validate_semantic_continuity(files,repo,selection,current_state,root,source_state)
     if args.dry_run:
-        if semantic_missing:
-            print('BLOCKED: legacy handoff validated; semantic continuation is incomplete.')
-            print('Missing semantic inputs: '+', '.join(semantic_missing))
-        else:
-            print(f'VALID: {decision}')
+        print(f'VALID: {decision}')
         print('No files or profiles were written.'); return
     senior=None
-    if decision=='START_EXISTING_ISSUE' and not semantic_missing:
+    if decision=='START_EXISTING_ISSUE' and complete_semantic_package:
         state=_evidence_module().repository_state(current_state)
         intent,authority,obligation,boundary,receipts,lead_evidence_state=semantic
         profile=compatibility_profile("legacy-senior-implementation")
@@ -611,12 +618,11 @@ def accept(args):
     outdir=root/'.dx/collab'; outdir.mkdir(parents=True,exist_ok=True)
     accepted=outdir/'accepted-selection.dx.txt'; atomic_write(accepted,path.read_bytes())
     record_artifact(root,'chat-accept',accepted,'selection',{'decision':decision,'artifact':str(accepted.relative_to(root)),'evidenceHead':head,'acceptedAt':dt.datetime.now(dt.timezone.utc).isoformat().replace('+00:00','Z')})
-    if semantic_missing:
-        print('BLOCKED: legacy handoff recorded; semantic continuation is incomplete.')
-        print('Missing semantic inputs: '+', '.join(semantic_missing))
-        print(f'Legacy handoff: {accepted}')
-        return
     if decision=='START_EXISTING_ISSUE':
+        if legacy_semantic_package:
+            state,ghdata,tracked,fresh_state=collect_git(root,repo,False,20,20)
+            manifest={"schemaVersion":"1.0","packageType":"SENIOR_CHAT_START","repository":repo,"evidenceHead":head,"decision":decision}
+            senior=dx_pack({"manifest.json":jbytes(manifest),"kickstart.md":files['senior-kickstart.md'],"senior-developer.md":LEGACY_SENIOR.encode(),"delivery-brief.md":files['delivery-brief.md'],"selection.json":files['selection.json'],"repository-state.json":jbytes(state),"repository-evidence.dx.txt":repo_evidence(root,tracked,262144,[]),"collaboration-contract.dx.txt":normalize_text_file(root/'.dx/collab.dx.txt') if (root/'.dx/collab.dx.txt').is_file() else dx_pack({"workflow.md":WORKFLOW.encode()},True)},True)
         if senior is None: raise Error('validated senior handoff was not materialized')
         out=outdir/'senior-chat-start.dx.txt'; atomic_write(out,senior)
         print('=== SENIOR CHAT READY ==='); print(f'Upload: {out}'); print('Send exactly: Start.')
