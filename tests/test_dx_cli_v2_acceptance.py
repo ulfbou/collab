@@ -89,6 +89,20 @@ def executable_exists():
     assert_ok(result)
 
 
+def test_new_carrier_requires_dx_txt_filename_and_v2_header(tmp_path: Path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "a.txt").write_bytes(b"a")
+    rejected = run_dx("pack", source, "-o", tmp_path / "carrier.dx")
+    assert rejected.returncode == 2
+    assert b".dx.txt" in rejected.stderr
+
+    carrier = tmp_path / "carrier.dx.txt"
+    result = run_dx("pack", source, "-o", carrier)
+    assert_ok(result)
+    assert carrier.read_bytes().startswith(b"%%DX v2.0.0\n")
+
+
 # 1. Single-file packing.
 def test_single_file_pack_uses_basename_and_round_trips(tmp_path: Path):
     source = tmp_path / "nested" / "one.txt"
@@ -123,13 +137,13 @@ def test_skip_binary_omits_and_reports_each_binary(tmp_path: Path):
     (source / "text.txt").write_bytes(b"text\n")
     (source / "invalid.dat").write_bytes(b"\xff")
     (source / "zero.dat").write_bytes(b"a\x00b")
-    result = run_dx("pack", source, "-o", tmp_path / "out.dx", "-B")
+    result = run_dx("pack", source, "-o", tmp_path / "out.dx.txt", "-B")
     assert_ok(result)
     stderr = result.stderr.decode()
     assert "invalid.dat" in stderr
     assert "zero.dat" in stderr
     assert "Skipped non-UTF-8: 2 files" in stderr
-    listing = run_dx("inspect", tmp_path / "out.dx", "--list")
+    listing = run_dx("inspect", tmp_path / "out.dx.txt", "--list")
     assert_ok(listing)
     assert listing.stdout.decode().splitlines() == ["text.txt"]
 

@@ -11,6 +11,7 @@ import argparse
 import base64
 import binascii
 import hashlib
+import io
 import json
 import os
 import re
@@ -776,7 +777,7 @@ def encode_entry(h: TextIO, path: str, data: bytes, readonly: bool) -> bool:
         trailing = len(text) - len(text.rstrip('\n'))
         text_stripped = text.rstrip('\n')
         lines = text_stripped.split('\n') if text_stripped else []
-        escaped = any(line == '%%ENDBLOCK' for line in lines)
+        escaped = any(line.startswith('%%') for line in lines)
         if escaped:
             attrs.append('escaped="true"')
         if trailing:
@@ -786,6 +787,33 @@ def encode_entry(h: TextIO, path: str, data: bytes, readonly: bool) -> bool:
             h.write((encode_text_line(line) if escaped else line) + '\n')
         h.write('%%ENDBLOCK\n')
         return True
+
+
+def pack_bytes(files: Dict[str, bytes], readonly: bool = True) -> bytes:
+    """Produce a canonical DX v2.0.0 carrier from an in-memory file map."""
+    out = io.StringIO(newline="\n")
+    out.write(f"%%DX {VERSION}\n")
+    for name in sorted(files):
+        if not isinstance(name, str) or not isinstance(files[name], bytes):
+            raise InvalidCarrierError("DX file map keys must be strings and values bytes")
+        encode_entry(out, name, files[name], readonly)
+    out.write("%%END\n")
+    return out.getvalue().encode("utf-8")
+
+
+def parse_bytes(data: bytes) -> tuple[str, Dict[str, bytes], Dict[str, bool], int]:
+    """Parse carrier bytes using the same DX codec used by the CLI."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise InvalidCarrierError("DX package is not UTF-8") from exc
+    version, entries, notes = parse(io.StringIO(text))
+    files: Dict[str, bytes] = {}
+    readonly: Dict[str, bool] = {}
+    for entry in entries:
+        files[entry.path] = entry.data
+        readonly[entry.path] = entry.readonly
+    return version, files, readonly, notes
 
 
 def write_atomic(output: Path, force: bool, writer) -> None:
@@ -1322,6 +1350,8 @@ def main(argv=None):
             a.output = a.output_opt
             if not a.dry_run and a.output_opt and a.output_opt != "-":
                 output = Path(a.output_opt)
+                if output.name != "-" and not output.name.endswith(".dx.txt"):
+                    raise UsageError("new DX carriers must use a filename ending in .dx.txt")
                 if not output.is_absolute():
                     output = Path.cwd() / output
                 if output.is_symlink():

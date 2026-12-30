@@ -9,12 +9,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 from collab.artifacts import canonical_json_bytes
 from collab.github import GitHubClient, GitHubError
 import secrets
 import tempfile
 from pathlib import Path, PurePosixPath
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dx
 
 
 class Error(Exception):
@@ -876,7 +879,7 @@ def repository_state(m):
 
 
 def dx_files(items):
-    out = [b'%%DX v1.3.1\n']
+    files: dict[str, bytes] = {}
     for x in items:
         name = ('repository/' + x['path']) if x['status'] == 'included' else ('metadata/' + x['path'] + '.json')
         if x['status'] == 'included':
@@ -887,11 +890,11 @@ def dx_files(items):
             data = (json.dumps({k: v for k, v in x.items() if k != 'content'}, sort_keys=True, indent=2) + '\n').encode()
         if data and not data.endswith(b'\n'):
             data += b'\n'
-        out.append(f'%%FILE path="{name}" readonly="true"\n'.encode())
-        out.extend(b'    ' + z for z in data.splitlines(keepends=True))
-        out.append(b'%%ENDBLOCK\n')
-    out.append(b'%%END\n')
-    return b''.join(out)
+        files[name] = data
+    try:
+        return dx.pack_bytes(files, True)
+    except dx.DxError as exc:
+        raise Error(str(exc)) from exc
 
 
 def validate_delivery_brief(path: Path) -> str:
